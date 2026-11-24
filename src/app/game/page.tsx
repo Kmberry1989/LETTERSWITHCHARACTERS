@@ -249,6 +249,7 @@ function Game() {
                 onDragEnd={handleDragEnd}
                 onDrop={handleDrop}
                 onBoardPlace={handleBoardDrop}
+                onPendingTileReturn={handlePendingTileReturn}
                 tileSetId={equippedTileSetId}
                 shuffleTick={shuffleTick}
                 replenishedTileIndexes={replenishedTileIndexes}

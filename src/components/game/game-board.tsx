@@ -32,6 +32,19 @@ type BoardTouchDrag = {
   y: number;
 };
 
+// A carried board tile flying back to its home cell after an invalid drop.
+type BoardSnapBack = {
+  tile: Tile;
+  fromRow: number;
+  fromCol: number;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+};
+
+const SNAP_BACK_SECONDS = 0.22;
+
 function Cell({
   type,
   children,
@@ -122,6 +135,7 @@ function PlacedTileComponent({
   onTouchDragStart,
   row,
   col,
+  isCarried = false,
 }: {
   tile: Tile;
   isPending: boolean;
@@ -133,6 +147,7 @@ function PlacedTileComponent({
   onTouchDragStart?: (tile: Tile, row: number, col: number, x: number, y: number) => void;
   row?: number;
   col?: number;
+  isCarried?: boolean;
 }) {
   const canInteract = !!onClick;
   const touchRef = React.useRef<{ startX: number; startY: number; dragging: boolean } | null>(null);
@@ -157,7 +172,7 @@ function PlacedTileComponent({
     <motion.div
       layout
       initial={{ scale: 0.85, opacity: 0, rotate: -4 }}
-      animate={{ scale: 1, opacity: 1, rotate: 0 }}
+      animate={{ scale: 1, opacity: isCarried ? 0 : 1, rotate: 0 }}
       whileHover={{ scale: canInteract ? 1.03 : 1 }}
       draggable={isPending}
       onDragStartCapture={onDragStart}
@@ -199,6 +214,18 @@ const GameBoard = ({
 }: GameBoardProps) => {
   const [boardTouchDrag, setBoardTouchDrag] = React.useState<BoardTouchDrag | null>(null);
   const boardDragRef = React.useRef<BoardTouchDrag | null>(null);
+  const [boardSnapBack, setBoardSnapBack] = React.useState<BoardSnapBack | null>(null);
+
+  const startBoardSnapBack = React.useCallback((d: BoardTouchDrag, clientX: number, clientY: number) => {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const home = document.querySelector(`[data-board-row="${d.fromRow}"][data-board-col="${d.fromCol}"]`);
+    const rect = home?.getBoundingClientRect();
+    if (!rect) return;
+    const toX = rect.left + rect.width / 2;
+    const toY = rect.top + rect.height / 2;
+    if (Math.hypot(toX - clientX, toY - clientY) < 4) return;
+    setBoardSnapBack({ tile: d.tile, fromRow: d.fromRow, fromCol: d.fromCol, fromX: clientX, fromY: clientY, toX, toY });
+  }, []);
 
   const startBoardTouchDrag = React.useCallback((tile: Tile, fromRow: number, fromCol: number, x: number, y: number) => {
     const drag = { tile, fromRow, fromCol, x, y };
@@ -236,8 +263,13 @@ const GameBoard = ({
         if (!Number.isNaN(toRow) && !Number.isNaN(toCol) && (toRow !== d.fromRow || toCol !== d.fromCol)) {
           if (onPendingTileMove) onPendingTileMove(d.fromRow, d.fromCol, toRow, toCol);
           else onCellClick?.(toRow, toCol);
+          return;
         }
       }
+      // Anywhere else — an occupied cell, the board gaps, a button, empty
+      // space: the letter flies home to the cell it came from instead of
+      // vanishing and leaving the tile in limbo.
+      startBoardSnapBack(d, e.clientX, e.clientY);
     };
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
@@ -247,7 +279,7 @@ const GameBoard = ({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [boardTouchDrag, onPendingTileMove, onPendingTileReturn, onCellClick]);
+  }, [boardTouchDrag, onPendingTileMove, onPendingTileReturn, onCellClick, startBoardSnapBack]);
   const { shouldSuppressBoardTap } = useMobileGestures();
   const allTiles = { ...placedTiles };
   const pendingKeys = new Set<string>();
@@ -287,6 +319,7 @@ const GameBoard = ({
   };
 
   return (
+    <>
     <div className="aspect-square w-full max-w-full">
       <div className="grid grid-cols-15 gap-px rounded-[0.4rem] [background:var(--board-grid-bg)] p-[0.22rem] shadow-inner min-[420px]:gap-0.5 sm:gap-1 sm:rounded-[0.9rem] sm:p-2 md:gap-[0.3rem] md:p-2.5">
         {boardLayout.map((row, rowIndex) =>
@@ -312,6 +345,10 @@ const GameBoard = ({
                     tile={tile}
                     isPending={isPending}
                     isSelected={selectedPendingTileKey === tileKey}
+                    isCarried={
+                      (boardTouchDrag?.fromRow === rowIndex && boardTouchDrag?.fromCol === colIndex) ||
+                      (boardSnapBack?.fromRow === rowIndex && boardSnapBack?.fromCol === colIndex)
+                    }
                     tileSetId={tileSetId}
                     ownerTileSetIds={ownerTileSetIds}
                     row={rowIndex}
@@ -356,6 +393,29 @@ const GameBoard = ({
           </div>
         </div>
       ) : null}
+      {boardSnapBack ? (
+        <div className="pointer-events-none fixed inset-0 z-[70]">
+          <motion.div
+            className="absolute h-[3rem] w-[3rem] opacity-95"
+            style={{ translate: '-50% -50%' }}
+            initial={{ x: boardSnapBack.fromX, y: boardSnapBack.fromY, rotate: 3 }}
+            animate={{ x: boardSnapBack.toX, y: boardSnapBack.toY, rotate: 3 }}
+            transition={{ duration: SNAP_BACK_SECONDS, ease: 'easeOut' }}
+            onAnimationComplete={() => setBoardSnapBack(null)}
+          >
+            <div className="relative flex h-full w-full items-center justify-center rounded-[0.2rem] border-b-2 border-black/20 bg-[#f8e8c7] shadow-[0_16px_26px_rgba(15,23,42,0.28)]">
+              <ThemedTileFace
+                tileSetId={tileSetId}
+                letter={boardSnapBack.tile.letter}
+                score={boardSnapBack.tile.score}
+                isBlank={boardSnapBack.tile.isBlank}
+                showScore
+              />
+            </div>
+          </motion.div>
+        </div>
+      ) : null}
+    </>
   );
 };
 

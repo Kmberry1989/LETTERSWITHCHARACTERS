@@ -25,6 +25,7 @@ function Tile({
   isExchangeSelected,
   tileSetId,
   isNew = false,
+  isCarried = false,
 }: {
   tile: TileType;
   isSelected: boolean;
@@ -40,13 +41,14 @@ function Tile({
   isExchangeSelected: boolean;
   tileSetId?: string | null;
   isNew?: boolean;
+  isCarried?: boolean;
   }) {
   const isBlank = tile.letter === ' ';
   return (
     <motion.div
       layout
       initial={isNew ? { opacity: 0, y: -28, scale: 0.82, rotate: -5 } : { opacity: 0.92, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: isSelected || isExchangeSelected ? 1.05 : 1, rotate: 0 }}
+      animate={{ opacity: isCarried ? 0 : 1, y: 0, scale: isSelected || isExchangeSelected ? 1.05 : 1, rotate: 0 }}
       exit={{ opacity: 0, y: 18, scale: 0.86 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
       draggable={canDrag}
@@ -138,6 +140,7 @@ type TileRackProps = {
   onDragEnd: () => void;
   onDrop: (index: number) => void;
   onBoardPlace: (row: number, col: number, index: number) => void;
+  onPendingTileReturn?: (row: number, col: number) => void;
   onChatClick: () => void;
   onPlay: () => void;
   onToggleExchange: () => void;
@@ -154,10 +157,25 @@ type TouchDragState = {
   y: number;
 };
 
-export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSubmitting, isExchanging, exchangeSelection, onTileSelect, onRecall, onShuffle, onDragStart, onDragEnd, onDrop, onBoardPlace, onChatClick, onPlay, onToggleExchange, tileSetId, shuffleTick, replenishedTileIndexes = [] }: TileRackProps) {
+// A carried tile flying back to its home slot after an invalid drop.
+// The tile stays hidden in its slot until this animation completes.
+type SnapBackState = {
+  index: number;
+  tile: TileType;
+  tileSetId?: string | null;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+};
+
+const SNAP_BACK_MS = 220;
+
+export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSubmitting, isExchanging, exchangeSelection, onTileSelect, onRecall, onShuffle, onDragStart, onDragEnd, onDrop, onBoardPlace, onPendingTileReturn, onChatClick, onPlay, onToggleExchange, tileSetId, shuffleTick, replenishedTileIndexes = [] }: TileRackProps) {
   const canMoveTiles = isPlayerTurn && !isSubmitting && !isExchanging;
   const { owner, beginRackDrag, endRackDrag, isViewportGestureActive } = useMobileGestures();
   const [touchDrag, setTouchDrag] = React.useState<TouchDragState | null>(null);
+  const [snapBack, setSnapBack] = React.useState<SnapBackState | null>(null);
   const touchSessionRef = React.useRef<{
     pointerId: number;
     index: number;
@@ -174,8 +192,25 @@ export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSub
     e.dataTransfer.dropEffect = 'move';
   };
 
+  // Desktop (HTML5) drop on a rack slot. A pending board tile dropped here
+  // returns to the rack; a rack tile dropped here reorders as before.
+  const handleSlotDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    const pendingSource = e.dataTransfer.getData('application/x-pending-tile');
+    if (pendingSource && onPendingTileReturn) {
+      const [pendingRow, pendingCol] = pendingSource.split('-').map(Number);
+      if (!Number.isNaN(pendingRow) && !Number.isNaN(pendingCol)) {
+        onPendingTileReturn(pendingRow, pendingCol);
+        return;
+      }
+    }
+    onDrop(index);
+  };
+
   const handleTouchPointerDown = (event: React.PointerEvent<HTMLDivElement>, tile: TileType, index: number) => {
     if (event.pointerType === 'mouse' || !canMoveTiles || isViewportGestureActive) return;
+    // Grabbing a tile mid-snap-back cancels the flight; the drag takes over.
+    if (snapBack?.index === index) setSnapBack(null);
     touchSessionRef.current = {
       pointerId: event.pointerId,
       index,
@@ -221,6 +256,19 @@ export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSub
     });
   };
 
+  // Fly the carried tile back to its home slot. Instant when the user
+  // prefers reduced motion or the home slot cannot be found.
+  const startSnapBack = (index: number, tile: TileType, tileSetId: string | null | undefined, clientX: number, clientY: number) => {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const home = document.querySelector(`[data-rack-slot-index="${index}"]`);
+    const rect = home?.getBoundingClientRect();
+    if (!rect) return;
+    const toX = rect.left + rect.width / 2;
+    const toY = rect.top + rect.height / 2;
+    if (Math.hypot(toX - clientX, toY - clientY) < 4) return;
+    setSnapBack({ index, tile, tileSetId, fromX: clientX, fromY: clientY, toX, toY });
+  };
+
   const finishTouchInteraction = (clientX: number, clientY: number, wasDragging: boolean) => {
     const session = touchSessionRef.current;
     if (!session) return;
@@ -234,12 +282,19 @@ export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSub
         const col = Number(boardCell.dataset.boardCol);
         if (!Number.isNaN(row) && !Number.isNaN(col)) {
           onBoardPlace(row, col, session.index);
+        } else {
+          startSnapBack(session.index, session.tile, session.tileSetId, clientX, clientY);
         }
       } else {
         const rackSlot = target?.closest<HTMLElement>('[data-rack-slot-index]');
         const slotIndex = rackSlot ? Number(rackSlot.dataset.rackSlotIndex) : Number.NaN;
         if (!Number.isNaN(slotIndex)) {
           onDrop(slotIndex);
+        } else {
+          // Dropped on the rack card, a button, empty space, or an occupied
+          // cell: the letter flies home to its own slot instead of sitting
+          // where it landed and blocking the rack.
+          startSnapBack(session.index, session.tile, session.tileSetId, clientX, clientY);
         }
       }
       onDragEnd();
@@ -303,13 +358,14 @@ export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSub
                   className="min-w-0"
                   data-rack-interactive="true"
                   data-rack-slot-index={i}
-                  onDrop={(e) => { e.preventDefault(); onDrop(i); }}
+                  onDrop={(e) => handleSlotDrop(e, i)}
                   onDragOver={handleDragOver}
                 >
                   {tile ? (
                     <Tile
                       tile={tile}
                       isSelected={selectedTileIndex === i}
+                      isCarried={touchDrag?.index === i || snapBack?.index === i}
                       onSelect={() => {
                         if (suppressClickRef.current) {
                           suppressClickRef.current = false;
@@ -340,7 +396,7 @@ export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSub
                       onPointerCancel={handleTouchPointerCancel}
                     />
                   ) : (
-                    <EmptySlot onDrop={(e) => { e.preventDefault(); onDrop(i); }} onDragOver={handleDragOver} />
+                    <EmptySlot onDrop={(e) => handleSlotDrop(e, i)} onDragOver={handleDragOver} />
                   )}
                 </motion.div>
               ))}
@@ -418,6 +474,28 @@ export default function TileRack({ tiles, selectedTileIndex, isPlayerTurn, isSub
               />
             </div>
           </div>
+        </div>
+      ) : null}
+      {snapBack ? (
+        <div className="pointer-events-none fixed inset-0 z-[70]">
+          <motion.div
+            className="absolute h-[4.5rem] w-[4.5rem] opacity-95"
+            style={{ translate: '-50% -50%' }}
+            initial={{ x: snapBack.fromX, y: snapBack.fromY, rotate: 3 }}
+            animate={{ x: snapBack.toX, y: snapBack.toY, rotate: 3 }}
+            transition={{ duration: SNAP_BACK_MS / 1000, ease: 'easeOut' }}
+            onAnimationComplete={() => setSnapBack(null)}
+          >
+            <div className="relative flex h-full w-full items-center justify-center rounded-xl border-b-4 border-black/20 bg-[#f8e8c7] shadow-[0_16px_26px_rgba(15,23,42,0.28)]">
+              <ThemedTileFace
+                tileSetId={snapBack.tileSetId}
+                letter={snapBack.tile.letter}
+                score={snapBack.tile.score}
+                isBlank={snapBack.tile.letter === ' '}
+                showScore
+              />
+            </div>
+          </motion.div>
         </div>
       ) : null}
     </Card>

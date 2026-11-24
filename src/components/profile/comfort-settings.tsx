@@ -67,17 +67,6 @@ export default function ComfortSettings() {
           />
         </div>
 
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <Label>Confirm important moves</Label>
-            <p className="text-sm text-muted-foreground">Ask before submitting a word.</p>
-          </div>
-          <Switch
-            checked={settings.confirmMoves}
-            onCheckedChange={(v) => patch({ confirmMoves: v })}
-          />
-        </div>
-
         <Button variant="outline" onClick={reset} className="w-full">
           Reset to defaults
         </Button>
