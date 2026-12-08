@@ -371,3 +371,28 @@ html.reduce-motion *::after {
     transition-duration: 0.01ms !important;
   }
 }
+
+.mobile-score-turn-strip__compact,
+.mobile-score-turn-strip__details {
+  display: none;
+}
+
+.mobile-score-turn-strip__details[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 460px) {
+  .mobile-score-turn-strip {
+    display: block !important;
+  }
+
+  .mobile-score-turn-strip__full,
+  .desktop-game-scoreboard {
+    display: none !important;
+  }
+
+  .mobile-score-turn-strip__compact,
+  .mobile-score-turn-strip__details {
+    display: flex;
+  }
+}

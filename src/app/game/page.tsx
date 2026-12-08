@@ -8,7 +8,7 @@ import GameBoard from '@/components/game/game-board';
 import BoardStage from '@/components/game/board-stage';
 import BoardChrome from '@/components/game/board-chrome';
 import TileRack from '@/components/game/tile-rack';
-import Scoreboard from '@/components/game/scoreboard';
+import Scoreboard, { MobileScoreTurnStrip } from '@/components/game/scoreboard';
 import { MobileGestureProvider } from '@/components/game/mobile-gesture-context';
 import { useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from '@/lib/client/document-client';
@@ -90,6 +90,24 @@ function Game() {
 
   const userPlayerData = user && game ? game.playerData[user.uid] : null;
   const opponentPlayerData = game && opponentUid ? game.playerData[opponentUid] : null;
+  const scoreboardPlayers = userPlayerData && opponentPlayerData
+    ? [
+        {
+          displayName: userPlayerData.displayName,
+          score: userPlayerData.score,
+          avatarId: userPlayerData.avatarId,
+          photoURL: userPlayerData.photoURL,
+          avatarPosterUrl: userPlayerData.avatarPosterUrl,
+        },
+        {
+          displayName: opponentPlayerData.displayName,
+          score: opponentPlayerData.score,
+          avatarId: opponentPlayerData.avatarId,
+          photoURL: opponentPlayerData.photoURL,
+          avatarPosterUrl: opponentPlayerData.avatarPosterUrl,
+        },
+      ]
+    : null;
   const isBotGame = Boolean(game?.players.includes('bitty-botty-001'));
   const opponentName = opponentPlayerData?.displayName || 'your opponent';
 
@@ -186,30 +204,23 @@ function Game() {
       <div className="game-screen-pattern flex h-full min-h-0 min-w-0 touch-none select-none flex-col items-center overflow-hidden overscroll-none px-[max(0.35rem,env(safe-area-inset-left))] pb-[max(0.45rem,env(safe-area-inset-bottom))] pt-[max(2.75rem,calc(env(safe-area-inset-top)+0.55rem))] pr-[max(0.35rem,env(safe-area-inset-right))] md:px-5 md:pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.35rem))]">
         <MobileGestureProvider>
           <div className="flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-1.5 md:gap-4">
-            {userPlayerData && opponentPlayerData && (
-              <div className="hidden shrink-0 md:block">
-                <Scoreboard
-                  players={[
-                    {
-                      displayName: userPlayerData.displayName,
-                      score: userPlayerData.score,
-                      avatarId: userPlayerData.avatarId,
-                      photoURL: userPlayerData.photoURL,
-                      avatarPosterUrl: userPlayerData.avatarPosterUrl,
-                    },
-                    {
-                      displayName: opponentPlayerData.displayName,
-                      score: opponentPlayerData.score,
-                      avatarId: opponentPlayerData.avatarId,
-                      photoURL: opponentPlayerData.photoURL,
-                      avatarPosterUrl: opponentPlayerData.avatarPosterUrl,
-                    },
-                  ]}
+            {scoreboardPlayers && userPlayerData && (
+              <>
+                <MobileScoreTurnStrip
+                  players={scoreboardPlayers}
                   isPlayerTurn={isPlayerTurn}
                   currentPlayerName={userPlayerData.displayName}
                   gameStatus={game.status}
                 />
-              </div>
+                <div className="desktop-game-scoreboard hidden shrink-0 md:block">
+                  <Scoreboard
+                    players={scoreboardPlayers}
+                    isPlayerTurn={isPlayerTurn}
+                    currentPlayerName={userPlayerData.displayName}
+                    gameStatus={game.status}
+                  />
+                </div>
+              </>
             )}
 
             <div className="min-h-0 w-full flex-1 self-center md:max-w-[1040px]">
