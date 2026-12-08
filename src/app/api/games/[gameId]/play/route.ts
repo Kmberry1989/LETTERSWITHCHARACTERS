@@ -382,13 +382,14 @@ export async function POST(
     await notifyUserTurn({
       userId: opponentUid,
       title: 'Your turn',
-      body: `${playerData.displayName} played a word. It is your move now.`,
+      body: `${playerData.displayName} played ${formedWordsInfo.map(({ word }) => word).join(' + ')} for ${score} points. It is your move now.`,
       gameUrl: `${request.nextUrl.origin}/game?game=${gameId}`,
     });
   }
 
   return NextResponse.json({
     score,
+    words: formedWordsInfo.map(({ word }) => word),
     berriesEarned,
     tiles: finalPlayerTiles,
     board: newBoard,

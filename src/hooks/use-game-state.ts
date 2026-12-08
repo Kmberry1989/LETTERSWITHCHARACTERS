@@ -275,12 +275,15 @@ export function useGameState(gameId: string | null, user: any, game: any, equipp
             }
             const scoredPoints = typeof result?.score === 'number' ? result.score : null;
             const berriesEarned = typeof result?.berriesEarned === 'number' ? result.berriesEarned : null;
+            const playedWords = Array.isArray(result?.words)
+                ? result.words.filter((word: unknown): word is string => typeof word === 'string' && word.length > 0)
+                : [];
             playSfx(scoredPoints !== null && scoredPoints > 0 ? 'success' : 'place');
 
             toast({
                 title: 'Word Played!',
                 description: scoredPoints !== null
-                  ? `${berriesEarned ? `+${berriesEarned} berries, ` : ''}you scored ${scoredPoints} points!`
+                  ? `${playedWords.length > 0 ? `${playedWords.join(' + ')} · ` : ''}you scored ${scoredPoints} points!${berriesEarned ? ` +${berriesEarned} berries.` : ''}`
                   : 'Move submitted successfully.',
             });
 
