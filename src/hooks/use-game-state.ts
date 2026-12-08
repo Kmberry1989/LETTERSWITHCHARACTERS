@@ -31,7 +31,7 @@ export function useGameState(gameId: string | null, user: any, game: any, equipp
     const previousTurnRef = useRef(false);
     const hasSeenTurnRef = useRef(false);
 
-    const isPlayerTurn = user && game ? game.currentTurn === user.uid : false;
+    const isPlayerTurn = user && game ? game.status === 'active' && game.currentTurn === user.uid : false;
     const opponentUid = useMemo(() => game?.players.find((p: string) => p !== user?.uid), [game, user]);
     const serverBoardSignature = useMemo(() => JSON.stringify(game?.board || {}), [game?.board]);
     const optimisticBoardSignature = useMemo(() => JSON.stringify(optimisticBoard || {}), [optimisticBoard]);

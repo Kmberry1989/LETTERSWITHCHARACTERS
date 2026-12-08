@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useRef } from 'react';
-
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AppLayout from '@/components/app-layout';
 import GameBoard from '@/components/game/game-board';
@@ -243,28 +243,41 @@ function Game() {
             </div>
 
             <div className="shrink-0 w-full max-w-[min(100%,44rem)] touch-none rounded-2xl bg-background/85 p-0.5 backdrop-blur md:max-w-none md:bg-transparent md:p-0 md:backdrop-blur-0">
-              <TileRack
-                tiles={playerTiles}
-                selectedTileIndex={selectedTileIndex}
-                isPlayerTurn={isPlayerTurn}
-                isSubmitting={isSubmitting}
-                isExchanging={isExchanging}
-                exchangeSelection={exchangeSelection}
-                onTileSelect={handleTileSelect}
-                onRecall={handleRecallAll}
-                onShuffle={handleShuffle}
-                onPlay={handlePlay}
-                onChatClick={() => setIsChatOpen(true)}
-                onToggleExchange={() => setIsExchanging(!isExchanging)}
-                onDragStart={handleDragStart}
-                onDragEnd={handleDragEnd}
-                onDrop={handleDrop}
-                onBoardPlace={handleBoardDrop}
-                onPendingTileReturn={handlePendingTileReturn}
-                tileSetId={equippedTileSetId}
-                shuffleTick={shuffleTick}
-                replenishedTileIndexes={replenishedTileIndexes}
-              />
+              {game.status === 'finished' ? (
+                <section aria-label="Match results" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 shadow-sm md:p-4">
+                  <div>
+                    <h2 className="font-bold">{game.winner ? (game.winner === user?.uid ? 'You won!' : `${opponentName} won.`) : 'The game ended in a draw.'}</h2>
+                    <p className="text-sm text-muted-foreground">Final score: You {userPlayerData?.score ?? 0} – {opponentPlayerData?.score ?? 0} {opponentName}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline"><Link href="/dashboard">Dashboard</Link></Button>
+                    <Button asChild><Link href="/lobby">Find another match</Link></Button>
+                  </div>
+                </section>
+              ) : (
+                <TileRack
+                  tiles={playerTiles}
+                  selectedTileIndex={selectedTileIndex}
+                  isPlayerTurn={isPlayerTurn}
+                  isSubmitting={isSubmitting}
+                  isExchanging={isExchanging}
+                  exchangeSelection={exchangeSelection}
+                  onTileSelect={handleTileSelect}
+                  onRecall={handleRecallAll}
+                  onShuffle={handleShuffle}
+                  onPlay={handlePlay}
+                  onChatClick={() => setIsChatOpen(true)}
+                  onToggleExchange={() => setIsExchanging(!isExchanging)}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onDrop={handleDrop}
+                  onBoardPlace={handleBoardDrop}
+                  onPendingTileReturn={handlePendingTileReturn}
+                  tileSetId={equippedTileSetId}
+                  shuffleTick={shuffleTick}
+                  replenishedTileIndexes={replenishedTileIndexes}
+                />
+              )}
             </div>
           </div>
           <AlertDialog>
