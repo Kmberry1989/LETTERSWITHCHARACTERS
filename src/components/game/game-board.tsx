@@ -54,6 +54,9 @@ function Cell({
   row,
   col,
   isPlaceable,
+  isActive,
+  isSelectedPending,
+  tileLabel,
 }: {
   type: string;
   children?: React.ReactNode;
@@ -63,6 +66,9 @@ function Cell({
   row: number;
   col: number;
   isPlaceable: boolean;
+  isActive: boolean;
+  isSelectedPending: boolean;
+  tileLabel?: string;
 }) {
   const classMap: { [key: string]: string } = {
     DL: 'board-cell-dl',
@@ -80,9 +86,11 @@ function Cell({
     DW: { value: '2×', target: 'WORD', accessible: 'Double word' },
     TW: { value: '3×', target: 'WORD', accessible: 'Triple word' },
   }[type];
+  const squareLabel = type === '★' ? 'Center star' : multiplierLabel?.accessible ? `${multiplierLabel.accessible} bonus` : 'Empty';
 
   return (
     <div
+      id={`game-board-cell-${row}-${col}`}
       className={cn(
         'relative flex aspect-square select-none items-center justify-center overflow-hidden rounded-[0.18rem] text-center leading-none sm:rounded-sm',
         '[border-color:var(--board-cell-border)] [background:var(--board-cell-base)] [color:var(--board-cell-label)] border',
@@ -90,14 +98,19 @@ function Cell({
         classMap[type],
         canInteract && !children && 'cursor-pointer md:hover:scale-[1.02] md:hover:z-10',
         !canInteract && 'cursor-not-allowed',
+        isActive && 'z-20 ring-2 ring-primary ring-offset-1',
       )}
+      role="gridcell"
+      aria-rowindex={row + 1}
+      aria-colindex={col + 1}
+      aria-selected={isSelectedPending || undefined}
+      aria-label={`${children ? tileLabel || 'Occupied square' : squareLabel}, row ${row + 1}, column ${col + 1}${isPlaceable ? ', open' : ''}`}
       data-board-interactive="true"
       data-board-cell="true"
       data-board-row={row}
       data-board-col={col}
       data-board-cell-placeable={isPlaceable ? 'true' : 'false'}
       data-board-bonus={isMultiplier ? type : type === '★' ? 'START' : undefined}
-      aria-label={!children && multiplierLabel ? `${multiplierLabel.accessible} bonus square, row ${row + 1}, column ${col + 1}` : undefined}
       onClick={canInteract ? onClick : undefined}
       onDrop={canInteract ? onDrop : undefined}
       onDragOver={canInteract ? onDragOver : undefined}
@@ -215,6 +228,8 @@ const GameBoard = ({
   const [boardTouchDrag, setBoardTouchDrag] = React.useState<BoardTouchDrag | null>(null);
   const boardDragRef = React.useRef<BoardTouchDrag | null>(null);
   const [boardSnapBack, setBoardSnapBack] = React.useState<BoardSnapBack | null>(null);
+  const [activeCell, setActiveCell] = React.useState({ row: 7, col: 7 });
+  const [boardHasKeyboardFocus, setBoardHasKeyboardFocus] = React.useState(false);
 
   const startBoardSnapBack = React.useCallback((d: BoardTouchDrag, clientX: number, clientY: number) => {
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -290,6 +305,35 @@ const GameBoard = ({
     pendingKeys.add(key);
   });
 
+  const activateCell = (row: number, col: number) => {
+    setActiveCell({ row, col });
+    const key = `${row}-${col}`;
+    const tile = allTiles[key];
+    if (tile) {
+      if (pendingKeys.has(key)) onPendingTileSelect?.({ ...tile, row, col });
+      return;
+    }
+    onCellClick?.(row, col);
+  };
+
+  const handleGridKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    let next = activeCell;
+    if (event.key === 'ArrowUp') next = { ...activeCell, row: Math.max(0, activeCell.row - 1) };
+    else if (event.key === 'ArrowDown') next = { ...activeCell, row: Math.min(14, activeCell.row + 1) };
+    else if (event.key === 'ArrowLeft') next = { ...activeCell, col: Math.max(0, activeCell.col - 1) };
+    else if (event.key === 'ArrowRight') next = { ...activeCell, col: Math.min(14, activeCell.col + 1) };
+    else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      activateCell(activeCell.row, activeCell.col);
+      return;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    setActiveCell(next);
+  };
+
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
@@ -321,9 +365,27 @@ const GameBoard = ({
   return (
     <>
     <div className="aspect-square w-full max-w-full">
-      <div className="grid grid-cols-15 gap-px rounded-[0.4rem] [background:var(--board-grid-bg)] p-[0.22rem] shadow-inner min-[420px]:gap-0.5 sm:gap-1 sm:rounded-[0.9rem] sm:p-2 md:gap-[0.3rem] md:p-2.5">
-        {boardLayout.map((row, rowIndex) =>
-          row.map((cellType, colIndex) => {
+      <div
+        id="game-board-grid"
+        className="grid h-full grid-rows-[repeat(15,minmax(0,1fr))] gap-px rounded-[0.4rem] [background:var(--board-grid-bg)] p-[0.22rem] shadow-inner min-[420px]:gap-0.5 sm:gap-1 sm:rounded-[0.9rem] sm:p-2 md:gap-[0.3rem] md:p-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        role="grid"
+        aria-label="Word game board"
+        aria-rowcount={15}
+        aria-colcount={15}
+        aria-activedescendant={`game-board-cell-${activeCell.row}-${activeCell.col}`}
+        aria-describedby="game-board-keyboard-help"
+        tabIndex={0}
+        onKeyDown={handleGridKeyDown}
+        onFocus={() => setBoardHasKeyboardFocus(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setBoardHasKeyboardFocus(false);
+          }
+        }}
+      >
+        {boardLayout.map((row, rowIndex) => (
+          <div key={rowIndex} role="row" aria-rowindex={rowIndex + 1} className="grid min-h-0 grid-cols-15 gap-px min-[420px]:gap-0.5 sm:gap-1 md:gap-[0.3rem]">
+          {row.map((cellType, colIndex) => {
             const tileKey = `${rowIndex}-${colIndex}`;
             const tile = allTiles[tileKey];
             const isPending = pendingKeys.has(tileKey);
@@ -336,7 +398,10 @@ const GameBoard = ({
                 row={rowIndex}
                 col={colIndex}
                 isPlaceable={canPlace}
-                onClick={canPlace && onCellClick ? () => runBoardTap(() => onCellClick(rowIndex, colIndex)) : undefined}
+                isActive={boardHasKeyboardFocus && activeCell.row === rowIndex && activeCell.col === colIndex}
+                isSelectedPending={selectedPendingTileKey === tileKey}
+                tileLabel={tile ? `${isPending ? 'Pending ' : ''}${tile.letter === ' ' ? 'blank' : tile.letter} tile, ${tile.score} point${tile.score === 1 ? '' : 's'}` : undefined}
+                onClick={canPlace && onCellClick ? () => runBoardTap(() => activateCell(rowIndex, colIndex)) : undefined}
                 onDrop={canPlace && onDrop ? (e) => handleDrop(e, rowIndex, colIndex) : undefined}
                 onDragOver={canPlace && onDrop ? handleDragOver : undefined}
               >
@@ -356,7 +421,7 @@ const GameBoard = ({
                     onTouchDragStart={startBoardTouchDrag}
                     onClick={
                       isPending && onPendingTileSelect
-                        ? () => runBoardTap(() => onPendingTileSelect({ ...tile, row: rowIndex, col: colIndex }))
+                        ? () => runBoardTap(() => activateCell(rowIndex, colIndex))
                         : undefined
                     }
                     onDragStart={
@@ -371,10 +436,14 @@ const GameBoard = ({
                 )}
               </Cell>
             );
-          }),
-        )}
+          })}
+          </div>
+        ))}
       </div>
     </div>
+    <span id="game-board-keyboard-help" className="sr-only">
+      Use the arrow keys to move across the board. Select a rack tile, then press Enter or Space to place it. Select a pending tile and press Enter or Space to move it.
+    </span>
       {boardTouchDrag ? (
         <div className="pointer-events-none fixed inset-0 z-[70]">
           <div

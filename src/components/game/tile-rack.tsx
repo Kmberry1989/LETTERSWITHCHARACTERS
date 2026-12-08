@@ -44,15 +44,30 @@ function Tile({
   isCarried?: boolean;
   }) {
   const isBlank = tile.letter === ' ';
+  const isDisabled = !canDrag && !isExchanging;
   return (
     <motion.div
+      role="button"
+      tabIndex={isDisabled ? -1 : 0}
       layout
       initial={isNew ? { opacity: 0, y: -28, scale: 0.82, rotate: -5 } : { opacity: 0.92, scale: 0.98 }}
       animate={{ opacity: isCarried ? 0 : 1, y: 0, scale: isSelected || isExchangeSelected ? 1.05 : 1, rotate: 0 }}
       exit={{ opacity: 0, y: 18, scale: 0.86 }}
       transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
       draggable={canDrag}
+      aria-disabled={isDisabled || undefined}
+      aria-pressed={isSelected || isExchangeSelected}
+      aria-label={`${isBlank ? 'Blank tile' : `Tile ${tile.letter}`}, ${tile.score} point${tile.score === 1 ? '' : 's'}${isSelected ? ', selected' : isExchangeSelected ? ', selected for exchange' : ''}`}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (!isDisabled && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          onSelect();
+          if (!isExchanging) {
+            document.getElementById('game-board-grid')?.focus();
+          }
+        }
+      }}
       onDragStartCapture={onDragStart}
       onDragEnd={onDragEnd}
       onPointerDown={onPointerDown}
@@ -60,7 +75,7 @@ function Tile({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       className={cn(
-        "relative flex aspect-square w-full min-w-0 max-w-none cursor-pointer select-none items-center justify-center rounded-md border-b-4 border-black/20 bg-[#f8e8c7] shadow-[0_8px_18px_rgba(0,0,0,0.14)] transition-all duration-150 ease-in-out md:max-w-[4.85rem]",
+        "relative flex aspect-square w-full min-w-0 max-w-none cursor-pointer select-none items-center justify-center rounded-md border-b-4 border-black/20 bg-[#f8e8c7] shadow-[0_8px_18px_rgba(0,0,0,0.14)] outline-none transition-all duration-150 ease-in-out focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:max-w-[4.85rem]",
         isSelected && !isExchanging && "ring-2 ring-primary ring-offset-2 shadow-lg",
         isExchangeSelected && "ring-2 ring-destructive ring-offset-2 shadow-lg",
         isExchanging && !isExchangeSelected && "opacity-60",
