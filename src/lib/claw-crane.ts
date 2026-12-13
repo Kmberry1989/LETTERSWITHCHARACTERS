@@ -183,6 +183,12 @@ function sanitizeSeed(value: unknown, fallback = 1907) {
     : fallback;
 }
 
+function nonNegativeInteger(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.floor(value))
+    : 0;
+}
+
 export function normalizeClawProfile(profile: ClawProfileFields | null | undefined) {
   const validIds = new Set(CLAW_PRIZE_CATALOG.map((prize) => prize.id));
   const ownedClawPrizeIds = Array.from(
@@ -206,20 +212,15 @@ export function normalizeClawProfile(profile: ClawProfileFields | null | undefin
   };
 
   return {
-    clawTokens: Math.max(
-      0,
-      Math.floor(
-        typeof profile?.clawTokens === 'number'
-          ? profile.clawTokens
-          : profile?.clawCredits || 0
-      )
+    clawTokens: nonNegativeInteger(
+      typeof profile?.clawTokens === 'number' ? profile.clawTokens : profile?.clawCredits
     ),
     ownedClawPrizeIds,
     clawPrizeWonAt: prizeWonAt,
     clawStats: {
-      plays: Math.max(0, Math.floor(stats.plays || 0)),
-      wins: Math.max(0, Math.floor(stats.wins || 0)),
-      misses: Math.max(0, Math.floor(stats.misses || 0)),
+      plays: nonNegativeInteger(stats.plays),
+      wins: nonNegativeInteger(stats.wins),
+      misses: nonNegativeInteger(stats.misses),
       collectionCompletedAt: stats.collectionCompletedAt || null,
     } satisfies ClawStats,
     activeClawPlay:

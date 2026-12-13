@@ -38,3 +38,17 @@ describe('claw crane economy and collection', () => {
     expect(getClawFillerBerryReward('play-123', 'ball')).toBe(ballReward);
   });
 });
+
+describe('claw profile numeric recovery', () => {
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])('rejects non-finite balances and counters (%s)', (invalid) => {
+    const profile = normalizeClawProfile({ clawTokens: invalid, clawStats: { plays: invalid, wins: invalid, misses: invalid, collectionCompletedAt: null } });
+    expect(profile.clawTokens).toBe(0);
+    expect(profile.clawStats).toMatchObject({ plays: 0, wins: 0, misses: 0 });
+    expect(normalizeClawProfile({ clawCredits: invalid }).clawTokens).toBe(0);
+  });
+  it('preserves valid balances, legacy credits and whole nonnegative counters', () => {
+    expect(normalizeClawProfile({ clawTokens: 50.9 }).clawTokens).toBe(50);
+    expect(normalizeClawProfile({ clawCredits: 27 }).clawTokens).toBe(27);
+    expect(normalizeClawProfile({ clawTokens: -4 }).clawTokens).toBe(0);
+  });
+});
