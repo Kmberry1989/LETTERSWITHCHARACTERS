@@ -23,10 +23,14 @@ export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const isAuthUnavailable = Boolean(userError);
+  const postLoginRoute = (signedInUser: AppUser) => getPostLoginRoute(
+    signedInUser,
+    new URLSearchParams(window.location.search).get('intent'),
+  );
 
   useEffect(() => {
     if (user) {
-      router.replace(getPostLoginRoute(user));
+      router.replace(postLoginRoute(user));
     }
   }, [router, user]);
 
@@ -35,7 +39,7 @@ export default function LoginPage() {
       title: 'Welcome!',
       description: 'You are signed in and ready to play.',
     });
-    router.push(getPostLoginRoute(signedInUser));
+    router.replace(postLoginRoute(signedInUser));
     setIsLoading(false);
   };
 

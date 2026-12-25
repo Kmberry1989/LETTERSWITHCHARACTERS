@@ -23,11 +23,11 @@ export async function POST(request: Request) {
           if (!profileSnapshot.exists) throw new ApiRequestError('NOT_FOUND', 'Profile not found.', 404);
           const profile = profileSnapshot.data() as UserProfile;
           const gamesSnapshot = await transaction.get(db.collection('games').where('players', 'array-contains', user.uid));
-          const existing = gamesSnapshot.docs.some((doc) => {
+          const existing = gamesSnapshot.docs.find((doc) => {
             const game = doc.data();
             return game.status === 'active' && Array.isArray(game.players) && game.players.includes(botId);
           });
-          if (existing) throw new ApiRequestError('ACTIVE_BOT_GAME', 'You already have an active game against Bitty Botty.', 409);
+          if (existing) throw new ApiRequestError('ACTIVE_BOT_GAME', 'You already have an active game against Bitty Botty.', 409, { gameId: existing.id });
           const nextGameId = db.collection('games').doc().id;
           const game = createNewGame(user.uid, botId, profile, {
             uid: botId, displayName: 'Bitty Botty', avatarId: 'avatar-base',

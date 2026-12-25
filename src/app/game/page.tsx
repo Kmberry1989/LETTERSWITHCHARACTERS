@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import AppLayout from '@/components/app-layout';
 import GameBoard from '@/components/game/game-board';
 import BoardStage from '@/components/game/board-stage';
@@ -33,9 +33,11 @@ import { usePlayableGate } from '@/hooks/use-playable-gate';
 import { useBerries } from '@/hooks/use-berries';
 import { useToast } from '@/hooks/use-toast';
 import { useTurnNotifications } from '@/hooks/use-turn-notifications';
+import { GuidedPracticeCoach } from '@/components/game/guided-practice-coach';
 
 function Game() {
   const botTurnRequestRef = useRef<string | null>(null);
+  const router = useRouter();
   const searchParams = useSearchParams();
   const gameId = searchParams.get('game');
   const { user, isUserLoading, canPlay } = usePlayableGate();
@@ -109,6 +111,8 @@ function Game() {
       ]
     : null;
   const isBotGame = Boolean(game?.players.includes('bitty-botty-001'));
+  const showPracticeGuide = searchParams.get('guided') === '1' && isBotGame && game?.status === 'active'
+    && isPlayerTurn && Object.keys(game.board || {}).length === 0 && !game.consecutivePasses;
   const opponentName = opponentPlayerData?.displayName || 'your opponent';
 
   useTurnNotifications({
@@ -221,6 +225,14 @@ function Game() {
                   />
                 </div>
               </>
+            )}
+
+            {showPracticeGuide && (
+              <GuidedPracticeCoach
+                selectedTileIndex={selectedTileIndex}
+                hasPendingTiles={pendingTiles.length > 0}
+                onSkip={() => router.replace(`/game?game=${encodeURIComponent(gameId || '')}`, { scroll: false })}
+              />
             )}
 
             <div className="min-h-0 w-full flex-1 self-center md:max-w-[1040px]">

@@ -146,7 +146,10 @@ export function LocalBotDemo() {
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {phase === 'complete' ? (
-              <Button onClick={resetDemo} className="col-span-2"><RotateCcw className="mr-2 h-4 w-4" /> Play again</Button>
+              <>
+                <Button asChild className="col-span-2"><Link href="/practice">Play a guided practice match</Link></Button>
+                <Button variant="secondary" onClick={resetDemo} className="col-span-2"><RotateCcw className="mr-2 h-4 w-4" /> Play again</Button>
+              </>
             ) : (
               <>
                 <Button variant="secondary" disabled={phase !== 'player-turn' || selectedIndexes.length === 0} onClick={() => { setSelectedIndexes([]); setMessage('Tap C, A, and T to place CAT across the center star.'); }}><Undo2 className="mr-2 h-4 w-4" /> Recall</Button>

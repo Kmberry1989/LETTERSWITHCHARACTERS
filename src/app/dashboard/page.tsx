@@ -17,7 +17,7 @@ import { resolveAvatarImage } from '@/lib/avatar-catalog';
 import { usePlayableGate } from '@/hooks/use-playable-gate';
 import { useTurnNotifications } from '@/hooks/use-turn-notifications';
 import { DashboardTaskbar } from '@/components/dashboard/dashboard-taskbar';
-import { CheckCircle2, Clock3, Gift, Sparkles, Swords } from 'lucide-react';
+import { Bot, CheckCircle2, Clock3, Gift, Sparkles, Swords } from 'lucide-react';
 import { getRetentionSummary, MODE_METADATA, normalizeRetentionState } from '@/lib/retention';
 
 interface PlayerData {
@@ -363,6 +363,9 @@ export default function DashboardPage() {
                     <Sparkles className="mr-2 h-4 w-4" />
                     Arcade
                   </Link>
+                </Button>
+                <Button asChild variant="outline" className="w-full">
+                  <Link href="/practice"><Bot className="mr-2 h-4 w-4" /> Guided practice</Link>
                 </Button>
               </CardContent>
             </Card>

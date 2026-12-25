@@ -5,6 +5,6 @@ type RoutableUser = {
   avatarPosterUrl?: string | null;
 };
 
-export function getPostLoginRoute(user?: RoutableUser | null) {
-  return '/dashboard';
+export function getPostLoginRoute(user?: RoutableUser | null, intent?: string | null) {
+  return intent === 'guided-practice' ? '/practice' : '/dashboard';
 }
